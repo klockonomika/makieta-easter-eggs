@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Poszukiwacze Easter Eggów – Oblężenie Średniowiecznego Zamku i Portu</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter (czytelność) + Cinzel (średniowieczny akcent w nagłówkach) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --parchment-bg: #f6efe2;
+      --parchment-card: #fffaf0;
+      --parchment-border: #d9c5a0;
+      --ink-dark: #2c1e16;
+      --ink-muted: #665041;
+      --royal-burgundy: #7f1d1d;
+      --forest-green: #166534;
+      --gold-accent: #b45309;
+      --navy-accent: #1e3a5f;
+    }
+
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: var(--parchment-bg);
+      color: var(--ink-dark);
+      background-image:
+        radial-gradient(rgba(180, 140, 80, 0.08) 1px, transparent 0),
+        radial-gradient(rgba(127, 29, 29, 0.04) 1px, transparent 0);
+      background-size: 24px 24px;
+      background-position: 0 0, 12px 12px;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    .font-medieval {
+      font-family: 'Cinzel', Georgia, serif;
+    }
+
+    /* Ukrycie paska przewijania na poziomych zakładkach stref */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+
+    /* Płynna animacja karty po zaznaczeniu */
+    .egg-card {
+      transition: transform 0.14s ease, box-shadow 0.18s ease, background-color 0.2s ease, border-color 0.2s ease;
+    }
+    .egg-card:active {
+      transform: scale(0.985);
+    }
+
+    /* Rozwijana podpowiedź */
+    .hint-panel {
+      transition: max-height 0.25s ease, opacity 0.2s ease;
+      overflow: hidden;
+    }
+
+    /* Wyłącznie kontener z kartami ma pionowy scroll na 100dvh */
+    .app-shell {
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden;
+    }
+    .scroll-area {
+      flex: 1 1 auto;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+    }
+  </style>
+</head>
+<body class="app-shell flex flex-col">
+
+  <!-- ===================== PRZYPIĘTY GÓRNY PANEL ===================== -->
+  <header class="shrink-0 z-40 bg-[#f3e8d4]/98 backdrop-blur-md border-b-2 border-[#cbb286] shadow-sm">
+    <div class="max-w-3xl mx-auto px-3 sm:px-5 pt-2.5 pb-2">
+      <!-- Tytuł + przycisk Reset -->
+      <div class="flex items-start justify-between gap-2">
+        <div class="min-w-0">
+          <h1 class="font-medieval text-base sm:text-xl font-extrabold text-[#5c1616] leading-tight truncate">
+            ⚔️ Poszukiwacze Easter Eggów
+          </h1>
+          <p class="text-[11px] sm:text-xs font-medium text-[#665041] truncate">
+            Oblężenie Średniowiecznego Zamku i Portu
+          </p>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="openCongratsBtn"
+            type="button"
+            class="hidden px-2.5 py-1.5 text-[11px] font-bold rounded-lg bg-[#d97706] text-white shadow-sm hover:bg-[#b45309] transition animate-pulse"
+          >
+            🏆 Nagroda!
+          </button>
+          <button
+            id="openResetModalBtn"
+            type="button"
+            class="text-[11px] font-semibold px-2.5 py-1.5 rounded-lg border border-[#c9b084] bg-[#fffaf0] text-[#7f1d1d] hover:bg-[#fee2e2] active:scale-95 transition"
+            title="Wyczyść wszystkie zaznaczenia"
+          >
+            ↺ Resetuj
+          </button>
+        </div>
+      </div>
+
+      <!-- Pasek postępu -->
+      <div class="mt-2">
+        <div class="flex items-center justify-between text-xs font-bold mb-1">
+          <span id="progressText" class="text-[#2c1e16]">Znaleziono: 0 / 38</span>
+          <span id="progressPercent" class="text-[#166534]">0%</span>
+        </div>
+        <div class="w-full h-2.5 bg-[#e2d3b5] rounded-full overflow-hidden border border-[#c7ae82] shadow-inner">
+          <div
+            id="progressBar"
+            class="h-full bg-gradient-to-r from-[#15803d] via-[#16a34a] to-[#d97706] rounded-full transition-all duration-300"
+            style="width: 0%"
+          ></div>
+        </div>
+      </div>
+
+      <!-- Filtry statusu: Wszystkie / Do znalezienia / Znalezione -->
+      <div class="mt-2 flex items-center gap-2">
+        <div class="inline-flex rounded-xl bg-[#e5d6ba] p-0.5 border border-[#c9b084] w-full">
+          <button
+            type="button"
+            data-status="all"
+            class="status-btn flex-1 px-2.5 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition bg-[#7f1d1d] text-[#fffaf0] shadow-sm"
+          >
+            Wszystkie
+          </button>
+          <button
+            type="button"
+            data-status="unfound"
+            class="status-btn flex-1 px-2.5 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition text-[#5a4334] hover:text-[#2c1e16]"
+          >
+            Do znalezienia (<span id="unfoundCount">38</span>)
+          </button>
+          <button
+            type="button"
+            data-status="found"
+            class="status-btn flex-1 px-2.5 py-1.5 text-[11px] sm:text-xs font-bold rounded-lg transition text-[#5a4334] hover:text-[#2c1e16]"
+          >
+            Znalezione (<span id="foundCount">0</span>)
+          </button>
+        </div>
+      </div>
+
+      <!-- Przypięte zakładki 3 gablot -->
+      <nav aria-label="Gabloty makiety" class="mt-2 -mx-3 px-3 sm:mx-0 sm:px-0 overflow-x-auto no-scrollbar">
+        <div id="zoneTabs" class="flex gap-1.5 w-max sm:w-full sm:flex-wrap pb-0.5">
+          <!-- Generowane dynamicznie w JS -->
+        </div>
+      </nav>
+    </div>
+  </header>
+
+  <!-- ===================== JEDYNY OBSZAR Z PRZEWIJANIEM ===================== -->
+  <div class="scroll-area">
+    <main class="w-full max-w-3xl mx-auto px-3 sm:px-5 pt-3 pb-8">
+
+      <!-- Krótka instrukcja dla dzieci i rodziców -->
+      <div class="mb-3 rounded-2xl bg-[#fffaf0] border border-[#d9c5a0] px-3.5 py-2 shadow-sm flex items-center gap-3">
+        <span class="text-xl shrink-0" aria-hidden="true">🔍</span>
+        <p class="text-xs sm:text-sm text-[#4a372b] leading-snug">
+          Szukajcie scenek <strong>tylko wzrokiem</strong> (nie dotykamy klocków).
+          Tapnijcie kartę, aby odhaczyć znalezisko.
+        </p>
+      </div>
+
+      <!-- Baner gratulacyjny na górze (pokazuje się po znalezieniu wszystkich) -->
+      <div
+        id="congratsBanner"
+        class="hidden mb-3.5 rounded-2xl bg-gradient-to-br from-[#fef3c7] via-[#fde68a] to-[#fcd34d] border-2 border-[#b45309] p-4 shadow-md text-center"
+      >
+        <div class="text-3xl mb-1">🏆👑🎉</div>
+        <h2 class="font-medieval text-lg sm:text-xl font-extrabold text-[#78350f]">
+          Brawo! Jesteś Mistrzem Spostrzegawczości!
+        </h2>
+        <p class="text-xs sm:text-sm text-[#451a03] mt-1 font-medium">
+          Znalazłeś wszystkie easter eggi na makiecie! Pokaż ten ekran obsłudze wystawy, aby odebrać pieczątkę lub naklejkę.
+        </p>
+      </div>
+
+      <!-- Lista kart easter eggów -->
+      <section id="eggsList" class="grid grid-cols-1 sm:grid-cols-2 gap-3" aria-live="polite">
+        <!-- Generowane dynamicznie w JS -->
+      </section>
+
+      <!-- Stan pusty -->
+      <div
+        id="emptyState"
+        class="hidden mt-6 rounded-2xl bg-[#fffaf0] border border-dashed border-[#c9b084] p-8 text-center"
+      >
+        <div class="text-4xl mb-2">✨</div>
+        <h3 id="emptyTitle" class="font-medieval text-base font-bold text-[#166534]">Brak scenek w tym widoku</h3>
+        <p id="emptyDesc" class="text-xs sm:text-sm text-[#665041] mt-1">
+          Zmień gablotę lub przełącz filtr statusu, aby zobaczyć inne easter eggi.
+        </p>
+      </div>
+
+      <!-- Stopka wewnątrz przewijanego obszaru -->
+      <footer class="mt-8 pt-4 pb-2 text-center text-[11px] text-[#7a6352] border-t border-[#e0cfa9]">
+        Postęp zapisuje się automatycznie w tym telefonie. Miłej zabawy! 🏰
+      </footer>
+    </main>
+  </div>
+
+  <!-- ===================== MODAL POTWIERDZENIA RESETU ===================== -->
+  <div
+    id="resetModal"
+    class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-[2px] flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="resetModalTitle"
+  >
+    <div class="w-full max-w-sm rounded-2xl bg-[#fffaf0] border-2 border-[#c9b084] shadow-2xl p-5 text-center">
+      <div class="text-3xl mb-2">↺</div>
+      <h2 id="resetModalTitle" class="font-medieval text-lg font-bold text-[#7f1d1d]">
+        Zresetować cały postęp?
+      </h2>
+      <p class="text-sm text-[#5c4536] mt-1.5">
+        Wszystkie zaznaczone easter eggi zostaną odznaczone i gra zacznie się od <strong id="resetTotalLabel">0 / 38</strong>.
+      </p>
+      <div class="mt-5 flex gap-2.5">
+        <button
+          id="cancelResetBtn"
+          type="button"
+          class="flex-1 py-2.5 px-3 rounded-xl border border-[#c9b084] bg-[#f3e8d4] text-[#4a372b] font-semibold text-sm hover:bg-[#e8d9be] transition"
+        >
+          Anuluj
+        </button>
+        <button
+          id="confirmResetBtn"
+          type="button"
+          class="flex-1 py-2.5 px-3 rounded-xl bg-[#7f1d1d] text-white font-semibold text-sm hover:bg-[#991b1b] shadow-sm transition"
+        >
+          Tak, resetuj
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================== MODAL GRATULACYJNY ===================== -->
+  <div
+    id="congratsModal"
+    class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-[3px] flex items-center justify-center p-4"
+    role="dialog"
+    aria-modal="true"
+    aria-labelledby="congratsModalTitle"
+  >
+    <div class="w-full max-w-sm rounded-3xl bg-gradient-to-b from-[#fffbeb] to-[#fef3c7] border-4 border-[#b45309] shadow-2xl p-6 text-center">
+      <div class="text-5xl mb-2">🏆👑</div>
+      <h2 id="congratsModalTitle" class="font-medieval text-xl font-extrabold text-[#78350f] leading-tight">
+        Brawo! Jesteś Mistrzem Spostrzegawczości!
+      </h2>
+      <p class="text-sm text-[#451a03] mt-3 leading-relaxed">
+        Udało Ci się odnaleźć <strong id="congratsTotalLabel">wszystkie easter eggi</strong> na makiecie <em>Oblężenie Średniowiecznego Zamku i Portu</em>!
+      </p>
+      <div class="mt-4 rounded-xl bg-white/80 border border-[#d97706] p-3 text-xs sm:text-sm font-bold text-[#78350f]">
+        🎫 Pokaż ten ekran obsłudze, aby odebrać pieczątkę lub naklejkę!
+      </div>
+      <button
+        id="closeCongratsModalBtn"
+        type="button"
+        class="mt-5 w-full py-3 rounded-xl bg-[#166534] text-white font-bold text-sm hover:bg-[#15803d] shadow-md transition"
+      >
+        Super, wróć do listy
+      </button>
+    </div>
+  </div>
+
+  <!-- ===================== SKRYPT APLIKACJI ===================== -->
+  <script>
+    const STORAGE_KEY = 'zamek_easter_eggs_progress_v2';
+
+    const ZONES = [
+      { id: 'all',        label: 'Wszystkie',          icon: '🗺️' },
+      { id: 'obozowisko', label: 'Obozowisko sokołów', icon: '⛺' },
+      { id: 'oblezenie',  label: 'Oblężenie zamku',    icon: '⚔️' },
+      { id: 'port',       label: 'Miasteczko i port',  icon: '⛵' }
+    ];
+
+    const EASTER_EGGS = [
+      // --- 1. OBOZOWISKO SOKOŁÓW (13 pozycji) ---
+      {
+        id: 'obo-1',
+        zone: 'obozowisko',
+        icon: '🔨',
+        title: 'Budowa / naprawa belek młotkiem',
+        riddle: 'Cieśla z młotkiem, łańcuch z kulą i kłoda.',
+        hint: 'Szukaj przy placu roboczym w obozowisku sokołów.'
+      },
+      {
+        id: 'obo-2',
+        zone: 'obozowisko',
+        icon: '📐',
+        title: 'Namiot dowódcy z planem machiny',
+        riddle: 'Sekstans, ser i rysunek machiny oblężniczej.',
+        hint: 'Zajrzyj pod kolorowy namiot dowództwa w strefie obozu.'
+      },
+      {
+        id: 'obo-3',
+        zone: 'obozowisko',
+        icon: '🪵',
+        title: 'Dostawa drewna dla cieśli',
+        riddle: 'Kłoda na łańcuchach dla cieśli budującego katapultę.',
+        hint: 'Wypatrz długi pień ciągnięty po trakcie w obozowisku.'
+      },
+      {
+        id: 'obo-4',
+        zone: 'obozowisko',
+        icon: '🎯',
+        title: 'Leśna strzelnica łucznicza',
+        riddle: 'Dwie tarcze, łucznik i manekin/rycerz.',
+        hint: 'Spójrz na skraj zadrzewionej części obozu.'
+      },
+      {
+        id: 'obo-5',
+        zone: 'obozowisko',
+        icon: '🐺',
+        title: 'Wilkołak z „pożyczonym” udkiem',
+        riddle: 'Wilkołak trzyma udko ukradzione z kuchni obozowej (indyk bez nogi).',
+        hint: 'Szukaj przy namiocie/przejściu w pobliżu zaplecza obozu.'
+      },
+      {
+        id: 'obo-6',
+        zone: 'obozowisko',
+        icon: '🌳',
+        title: 'Człowiek-drzewo szpieg',
+        riddle: 'Przebranie pnia drzewa na tle namiotu sokołów.',
+        hint: 'Wypatrz uśmiechniętą twarz ukrytą w pniu przy niebiesko-białym namiocie.'
+      },
+      {
+        id: 'obo-7',
+        zone: 'obozowisko',
+        icon: '🧪',
+        title: '„Operacja” / stół medyka w obozie',
+        riddle: 'Leżący rycerz na stole, fiolka i butelki.',
+        hint: 'Spójrz na lekko podwyższony stół/platformę z butelkami w obozie.'
+      },
+      {
+        id: 'obo-8',
+        zone: 'obozowisko',
+        icon: '🔥',
+        title: 'Ognisko i kucie przy kowadle',
+        riddle: 'Żarzące się ognisko, kowal z młotem i strażnik.',
+        hint: 'Szukaj przy żarzącym się palenisku na piaszczystym placu.'
+      },
+      {
+        id: 'obo-9',
+        zone: 'obozowisko',
+        icon: '🥕',
+        title: 'Kucharka z marchewką i tasakiem',
+        riddle: 'Zaplecze kuchni z pieńkiem, beczką i zwierzakami.',
+        hint: 'Zajrzyj za regał z zapasami i beczkami w strefie kuchennej.'
+      },
+      {
+        id: 'obo-10',
+        zone: 'obozowisko',
+        icon: '🍕',
+        title: 'Rycerki na przewie śniadaniowej',
+        riddle: 'Scenka z rycerkami przy stole.',
+        hint: 'Wypatrz ucztę z nietypowym jak na średniowiecze jedzeniem.'
+      },
+      {
+        id: 'obo-11',
+        zone: 'obozowisko',
+        icon: '🐭',
+        title: 'Szczur',
+        riddle: 'Mały gryzoń przy regale kuchennym z koszykiem i ciastkiem.',
+        hint: 'Zejdź wzrokiem na dolną półkę regału z jedzeniem.'
+      },
+      {
+        id: 'obo-12',
+        zone: 'obozowisko',
+        icon: '🐑',
+        title: 'Niebiesko-biały namiot z owieczką',
+        riddle: 'Namiot, owca, jagnię i skrzynie przy wejściu.',
+        hint: 'Szukaj namiotu w biało-niebieską kratkę z herbem.'
+      },
+      {
+        id: 'obo-13',
+        zone: 'obozowisko',
+        icon: '🦅',
+        title: 'Jeździec z sokołem',
+        riddle: 'Rycerz na koniu w czapraku z sokołem na ręku.',
+        hint: 'Wypatrz konnego z ptakiem drapieżnym na przedramieniu.'
+      },
+
+      // --- 2. OBLĘŻENIE ZAMKU (11 pozycji) ---
+      {
+        id: 'obl-1',
+        zone: 'oblezenie',
+        icon: '🛡️',
+        title: 'Płonąca barykada',
+        riddle: 'Drewniane pale z płomieniami i strażnicy.',
+        hint: 'Spójrz na przedpole przy murach i maszynach oblężniczych.'
+      },
+      {
+        id: 'obl-2',
+        zone: 'oblezenie',
+        icon: '🎺',
+        title: 'Trębacz z czerwoną chorągwią na wieży',
+        riddle: 'Strażnik z długą trąbą, kusznik i miecznik.',
+        hint: 'Szukaj wysoko na blankach głównej wieży zamkowej.'
+      },
+      {
+        id: 'obl-3',
+        zone: 'oblezenie',
+        icon: '🦄',
+        title: 'Jednorożec-rycerz na blankach',
+        riddle: 'Postać z głową jednorożca i mieczem pod chorągwią.',
+        hint: 'Wypatrz nietypowy hełm na górnym odcinku muru.'
+      },
+      {
+        id: 'obl-4',
+        zone: 'oblezenie',
+        icon: '🥕',
+        title: 'Dzieci na dachu z konikiem i marchewką',
+        riddle: 'Drewniany miecz, konik na kiju i wielka marchewka.',
+        hint: 'Unieś wzrok na dachówki przy zabudowaniach zamkowych.'
+      },
+      {
+        id: 'obl-5',
+        zone: 'oblezenie',
+        icon: '🛢️',
+        title: '„Drzemka” pod beczką',
+        riddle: 'Leżący rycerz przy beczce i tarczy.',
+        hint: 'Zajrzyj w przejście/zaułek na murach obok tarczy.'
+      },
+      {
+        id: 'obl-6',
+        zone: 'oblezenie',
+        icon: '💥',
+        title: 'Wybuch pocisku z katapulty',
+        riddle: 'Czerwona eksplozja przed jeźdźcem.',
+        hint: 'Szukaj na drodze przed mostem, tuż obok konnego.'
+      },
+      {
+        id: 'obl-7',
+        zone: 'oblezenie',
+        icon: '🌉',
+        title: 'Szarża na moście i pies przy bramie',
+        riddle: 'Jeźdźcy z chorągwiami i pies przy wejściu.',
+        hint: 'Spójrz na główny kamienny most prowadzący do bramy.'
+      },
+      {
+        id: 'obl-8',
+        zone: 'oblezenie',
+        icon: '🔮',
+        title: 'Trafienie niebieską magią w wieżę',
+        riddle: 'Czarodziej trafił niebieską magią w górną część wieży oblężniczej.',
+        hint: 'Wypatrz błękitne efekty magiczne na szczycie wieży.'
+      },
+      {
+        id: 'obl-9',
+        zone: 'oblezenie',
+        icon: '⚡',
+        title: 'Pojedynek na błyskawice na blankach',
+        riddle: 'Szary czarodziej rażący piorunem rycerza.',
+        hint: 'Szukaj na narożniku murów z czerwono-żółtymi chorągwiami.'
+      },
+      {
+        id: 'obl-10',
+        zone: 'oblezenie',
+        icon: '🐉',
+        title: 'Potwór morski i łódź ze skarbem w fosie',
+        riddle: 'Wąż morski, monety, skrzynie i złodzieje z leśnych rycerzy.',
+        hint: 'Zajrzyj do wody w fosie przy schodach prowadzących do murów.'
+      },
+      {
+        id: 'obl-11',
+        zone: 'oblezenie',
+        icon: '👻',
+        title: 'Duch w lesie i poległy rycerz',
+        riddle: 'Biała zjawa nad leżącym rycerzem z tarczą oraz wystraszony towarzysz.',
+        hint: 'Szukaj w zadrzewionym fragmencie przy przedpolu zamku.'
+      },
+
+      // --- 3. MIASTECZKO I PORT (14 pozycji) ---
+      {
+        id: 'por-1',
+        zone: 'port',
+        icon: '🎶',
+        title: 'Koncert barda z „mikrofonem” z miotły',
+        riddle: 'Bard na skrzyni, kobieta z miotłą i rycerz z mieczem.',
+        hint: 'Spójrz na brukowany placyk przy murze z pnączem białych róż.'
+      },
+      {
+        id: 'por-2',
+        zone: 'port',
+        icon: '🍇',
+        title: 'Wóz z beczką winogron',
+        riddle: 'Koń z wozem i kiścią winogron.',
+        hint: 'Wypatrz drewniany wóz na głównej drodze miasteczka.'
+      },
+      {
+        id: 'por-3',
+        zone: 'port',
+        icon: '⛓️',
+        title: 'Stoisko kata',
+        riddle: 'Elementy więzienne (kłódki, łańcuchy) i zamaskowana postać.',
+        hint: 'Szukaj szaro-czarnego stoiska wzdłuż muru.'
+      },
+      {
+        id: 'por-4',
+        zone: 'port',
+        icon: '🥣',
+        title: 'Żebrak przy wejściu do portu',
+        riddle: 'Brodacz z garnkiem przy straganie z pieczywem.',
+        hint: 'Zajrzyj obok czerwono-białego daszku z preclem i rogalem.'
+      },
+      {
+        id: 'por-5',
+        zone: 'port',
+        icon: '🎨',
+        title: 'Malarka i pusty szyld portu',
+        riddle: 'Malarka chce coś namalować na pustym szyldzie nad wejściem do portu.',
+        hint: 'Szukaj postaci z paletą i pędzlem przy zabudowie portowej.'
+      },
+      {
+        id: 'por-6',
+        zone: 'port',
+        icon: '🦈',
+        title: 'Żuraw portowy z rekinem i rybami',
+        riddle: 'Dźwig nad keją, stojak z rybami i kość.',
+        hint: 'Spójrz na drewniany dźwig na nabrzeżu.'
+      },
+      {
+        id: 'por-7',
+        zone: 'port',
+        icon: '⛵',
+        title: 'Smoczy okręt w porcie',
+        riddle: 'Łódź z białym żaglem i czerwonym smokiem.',
+        hint: 'Wypatrz jednostkę cumującą w basenie portowym.'
+      },
+      {
+        id: 'por-8',
+        zone: 'port',
+        icon: '🐍',
+        title: 'Stragan zaklinacza węży z mapą',
+        riddle: 'Mapa skarbów, złoty czajnik i zielone węże.',
+        hint: 'Szukaj zielono-białego daszku na nabrzeżu.'
+      },
+      {
+        id: 'por-9',
+        zone: 'port',
+        icon: '🕊️',
+        title: 'Dwie mewy w porcie',
+        riddle: 'Wyszukanie dwóch mew w strefie portowej.',
+        hint: 'Spójrz wysoko — na maszty, olinowanie i górne krawędzie w porcie.'
+      },
+      {
+        id: 'por-10',
+        zone: 'port',
+        icon: '⚗️',
+        title: 'Stragan alchemika i zmutowany bohater',
+        riddle: 'Mikstury oraz zmutowany bohater, który chce się wyleczyć.',
+        hint: 'Wypatrz stoisko z kolorowymi fiolkami i zielonkawą postacią.'
+      },
+      {
+        id: 'por-11',
+        zone: 'port',
+        icon: '🗑️',
+        title: 'Śmieciowy potwór',
+        riddle: 'Zielona postać z ością ryby.',
+        hint: 'Zajrzyj przy niskim murku i roślinności w strefie portowej.'
+      },
+      {
+        id: 'por-12',
+        zone: 'port',
+        icon: '📜',
+        title: 'Tablica ogłoszeń dla bohaterów',
+        riddle: 'Bohaterka z wilczą laską szuka nowego zlecenia, a rycerz wilków próbuje wyciągnąć z niej wbitą włócznię.',
+        hint: 'Szukaj drewnianej konstrukcji z ogłoszeniami na skraju strefy.'
+      },
+      {
+        id: 'por-13',
+        zone: 'port',
+        icon: '🗣️',
+        title: 'Rozmowa / spisek na murach',
+        riddle: 'Czerwony beret i fioletowa postać na blankach (do potwierdzenia).',
+        hint: 'Spójrz na górny chodnik straży przy murach.'
+      },
+      {
+        id: 'por-14',
+        zone: 'port',
+        icon: '🥧',
+        title: 'Wóz z armatą i ciasto w oknie',
+        riddle: 'Wóz z działem, a wyżej hełm, topory i ciasto.',
+        hint: 'Wypatrz wóz na drodze oraz parapet tuż nad wejściem.'
+      }
+    ];
+
+    /* ===================== STAN APLIKACJI ===================== */
+    let foundIds = loadProgress();
+    let activeZone = 'all';
+    let statusFilter = 'all'; // 'all' | 'unfound' | 'found'
+    let openHints = new Set();
+
+    function loadProgress() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return new Set();
+        const parsed = JSON.parse(raw);
+        if (Array.isArray(parsed)) {
+          const validIds = new Set(EASTER_EGGS.map(e => e.id));
+          return new Set(parsed.filter(id => typeof id === 'string' && validIds.has(id)));
+        }
+        return new Set();
+      } catch (e) {
+        return new Set();
+      }
+    }
+
+    function saveProgress() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify([...foundIds]));
+      } catch (e) {
+        // Ignorujemy błędy zapisu (np. tryb prywatny)
+      }
+    }
+
+    /* ===================== ELEMENTY DOM ===================== */
+    const zoneTabsEl = document.getElementById('zoneTabs');
+    const eggsListEl = document.getElementById('eggsList');
+    const emptyStateEl = document.getElementById('emptyState');
+    const emptyTitleEl = document.getElementById('emptyTitle');
+    const emptyDescEl = document.getElementById('emptyDesc');
+    const progressTextEl = document.getElementById('progressText');
+    const progressPercentEl = document.getElementById('progressPercent');
+    const progressBarEl = document.getElementById('progressBar');
+    const unfoundCountEl = document.getElementById('unfoundCount');
+    const foundCountEl = document.getElementById('foundCount');
+    const congratsBannerEl = document.getElementById('congratsBanner');
+    const openCongratsBtn = document.getElementById('openCongratsBtn');
+    const resetTotalLabelEl = document.getElementById('resetTotalLabel');
+    const congratsTotalLabelEl = document.getElementById('congratsTotalLabel');
+
+    const resetModal = document.getElementById('resetModal');
+    const openResetModalBtn = document.getElementById('openResetModalBtn');
+    const cancelResetBtn = document.getElementById('cancelResetBtn');
+    const confirmResetBtn = document.getElementById('confirmResetBtn');
+
+    const congratsModal = document.getElementById('congratsModal');
+    const closeCongratsModalBtn = document.getElementById('closeCongratsModalBtn');
+
+    const statusBtns = document.querySelectorAll('.status-btn');
+
+    /* ===================== POMOCNICZE ===================== */
+    function getZoneLabel(zoneId) {
+      const z = ZONES.find(item => item.id === zoneId);
+      return z ? `${z.icon} ${z.label}` : zoneId;
+    }
+
+    function getZoneProgress(zoneId) {
+      const items = zoneId === 'all'
+        ? EASTER_EGGS
+        : EASTER_EGGS.filter(e => e.zone === zoneId);
+      const found = items.filter(e => foundIds.has(e.id)).length;
+      return { found, total: items.length };
+    }
+
+    /* ===================== RENDEROWANIE ===================== */
+    function renderHeader() {
+      const total = EASTER_EGGS.length;
+      const found = foundIds.size;
+      const unfound = total - found;
+      const percent = total > 0 ? Math.round((found / total) * 100) : 0;
+
+      progressTextEl.textContent = `Znaleziono: ${found} / ${total}`;
+      progressPercentEl.textContent = `${percent}%`;
+      progressBarEl.style.width = `${percent}%`;
+      unfoundCountEl.textContent = String(unfound);
+      foundCountEl.textContent = String(found);
+      resetTotalLabelEl.textContent = `0 / ${total}`;
+      congratsTotalLabelEl.textContent = `wszystkie ${total} easter eggi`;
+
+      const allFound = found === total && total > 0;
+      congratsBannerEl.classList.toggle('hidden', !allFound);
+      openCongratsBtn.classList.toggle('hidden', !allFound);
+
+      statusBtns.forEach(btn => {
+        const isActive = btn.dataset.status === statusFilter;
+        btn.classList.toggle('bg-[#7f1d1d]', isActive);
+        btn.classList.toggle('text-[#fffaf0]', isActive);
+        btn.classList.toggle('shadow-sm', isActive);
+        btn.classList.toggle('text-[#5a4334]', !isActive);
+      });
+    }
+
+    function renderZoneTabs() {
+      zoneTabsEl.innerHTML = '';
+
+      ZONES.forEach(zone => {
+        const { found, total } = getZoneProgress(zone.id);
+        const isActive = activeZone === zone.id;
+        const isComplete = found === total && total > 0;
+
+        const btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = [
+          'px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold border transition flex items-center gap-1.5 whitespace-nowrap shadow-sm active:scale-95',
+          isActive
+            ? 'bg-[#1e3a5f] text-white border-[#1e3a5f]'
+            : isComplete
+              ? 'bg-[#dcfce7] text-[#166534] border-[#86efac]'
+              : 'bg-[#fffaf0] text-[#4a372b] border-[#d9c5a0] hover:bg-[#f3e8d4]'
+        ].join(' ');
+
+        btn.innerHTML = `
+          <span>${zone.icon}</span>
+          <span>${zone.label}</span>
+          <span class="ml-0.5 px-1.5 py-0.5 rounded-full text-[10px] ${
+            isActive ? 'bg-white/20 text-white' : isComplete ? 'bg-[#166534] text-white' : 'bg-[#eadbc0] text-[#5c4536]'
+          }">${found}/${total}</span>
+        `;
+
+        btn.addEventListener('click', () => {
+          activeZone = zone.id;
+          render();
+          document.querySelector('.scroll-area').scrollTop = 0;
+        });
+
+        zoneTabsEl.appendChild(btn);
+      });
+    }
+
+    function renderCards() {
+      const filtered = EASTER_EGGS.filter(egg => {
+        const matchZone = activeZone === 'all' || egg.zone === activeZone;
+        const isFound = foundIds.has(egg.id);
+        const matchStatus =
+          statusFilter === 'all' ||
+          (statusFilter === 'unfound' && !isFound) ||
+          (statusFilter === 'found' && isFound);
+        return matchZone && matchStatus;
+      });
+
+      eggsListEl.innerHTML = '';
+
+      if (filtered.length === 0) {
+        emptyStateEl.classList.remove('hidden');
+        if (statusFilter === 'found') {
+          emptyTitleEl.textContent = 'Jeszcze nic nie odhaczono';
+          emptyDescEl.textContent = 'Tapnij kartę znalezionej scenki, aby pojawiła się w tym widoku.';
+        } else {
+          emptyTitleEl.textContent = 'Wszystko w tej gablocie znalezione!';
+          emptyDescEl.textContent = 'Wybierz inną gablotę albo przełącz filtr na „Wszystkie”.';
+        }
+        return;
+      }
+      emptyStateEl.classList.add('hidden');
+
+      filtered.forEach(egg => {
+        const isFound = foundIds.has(egg.id);
+        const isHintOpen = openHints.has(egg.id);
+
+        const card = document.createElement('article');
+        card.setAttribute('role', 'button');
+        card.setAttribute('tabindex', '0');
+        card.setAttribute('aria-pressed', String(isFound));
+        card.className = [
+          'egg-card rounded-2xl border-2 p-3.5 sm:p-4 cursor-pointer select-none shadow-sm flex flex-col justify-between gap-2.5',
+          isFound
+            ? 'bg-[#eef6ee] border-[#22c55e] opacity-90'
+            : 'bg-[#fffaf0] border-[#d9c5a0] hover:border-[#b45309] hover:shadow-md'
+        ].join(' ');
+
+        card.innerHTML = `
+          <div>
+            <!-- Górny wiersz: gablota (bez numeracji) + znacznik ✓ -->
+            <div class="flex items-start justify-between gap-2 mb-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="text-2xl shrink-0 leading-none" aria-hidden="true">${egg.icon}</span>
+                <span class="inline-block text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full truncate ${
+                  isFound ? 'bg-[#dcfce7] text-[#166534]' : 'bg-[#efe1c6] text-[#6e523d]'
+                }">
+                  ${getZoneLabel(egg.zone)}
+                </span>
+              </div>
+
+              <!-- Kółko / checkmark -->
+              <div class="shrink-0 w-8 h-8 rounded-full flex items-center justify-center border-2 font-extrabold text-base transition ${
+                isFound
+                  ? 'bg-[#16a34a] border-[#15803d] text-white shadow-sm'
+                  : 'bg-white border-[#cbb286] text-transparent'
+              }" aria-hidden="true">
+                ✓
+              </div>
+            </div>
+
+            <!-- Tytuł i opis (bez numeracji) -->
+            <h3 class="text-sm sm:text-base font-bold leading-snug ${
+              isFound ? 'text-[#166534] line-through decoration-[#16a34a]/70' : 'text-[#2c1e16]'
+            }">
+              ${egg.title}
+            </h3>
+            <p class="text-xs sm:text-sm mt-1 leading-relaxed ${
+              isFound ? 'text-[#3f5f47]' : 'text-[#5c4536]'
+            }">
+              ${egg.riddle}
+            </p>
+          </div>
+
+          <!-- Dolny pasek: przycisk podpowiedzi -->
+          <div class="pt-1 border-t border-dashed ${isFound ? 'border-[#bbf7d0]' : 'border-[#e3d2b3]'}">
+            <button
+              type="button"
+              data-hint-toggle="${egg.id}"
+              class="hint-btn text-xs font-bold inline-flex items-center gap-1 py-1 px-2 -ml-2 rounded-lg text-[#b45309] hover:bg-[#fef3c7] transition"
+            >
+              <span>💡</span>
+              <span>${isHintOpen ? 'Ukryj podpowiedź' : 'Podpowiedź'}</span>
+            </button>
+
+            <div
+              class="hint-panel ${isHintOpen ? 'max-h-32 opacity-100 mt-1.5' : 'max-h-0 opacity-0'}"
+            >
+              <div class="rounded-xl bg-[#fef9e7] border border-[#e5c985] px-3 py-2 text-xs text-[#593c14] leading-snug">
+                <strong>Wskazówka:</strong> ${egg.hint}
+              </div>
+            </div>
+          </div>
+        `;
+
+        card.addEventListener('click', () => toggleEgg(egg.id));
+        card.addEventListener('keydown', e => {
+          if (e.key === 'Enter' || e.key === ' ') {
+            e.preventDefault();
+            toggleEgg(egg.id);
+          }
+        });
+
+        const hintBtn = card.querySelector('.hint-btn');
+        hintBtn.addEventListener('click', e => {
+          e.stopPropagation();
+          if (openHints.has(egg.id)) {
+            openHints.delete(egg.id);
+          } else {
+            openHints.add(egg.id);
+          }
+          renderCards();
+        });
+
+        eggsListEl.appendChild(card);
+      });
+    }
+
+    function toggleEgg(id) {
+      const prevCount = foundIds.size;
+      if (foundIds.has(id)) {
+        foundIds.delete(id);
+      } else {
+        foundIds.add(id);
+      }
+      saveProgress();
+      render();
+
+      if (prevCount < EASTER_EGGS.length && foundIds.size === EASTER_EGGS.length) {
+        congratsModal.classList.remove('hidden');
+      }
+    }
+
+    function render() {
+      renderHeader();
+      renderZoneTabs();
+      renderCards();
+    }
+
+    /* ===================== OBSŁUGA FILTRÓW I MODALI ===================== */
+    statusBtns.forEach(btn => {
+      btn.addEventListener('click', () => {
+        statusFilter = btn.dataset.status;
+        render();
+        document.querySelector('.scroll-area').scrollTop = 0;
+      });
+    });
+
+    openResetModalBtn.addEventListener('click', () => {
+      resetModal.classList.remove('hidden');
+    });
+
+    cancelResetBtn.addEventListener('click', () => {
+      resetModal.classList.add('hidden');
+    });
+
+    resetModal.addEventListener('click', e => {
+      if (e.target === resetModal) resetModal.classList.add('hidden');
+    });
+
+    confirmResetBtn.addEventListener('click', () => {
+      foundIds.clear();
+      openHints.clear();
+      saveProgress();
+      statusFilter = 'all';
+      resetModal.classList.add('hidden');
+      render();
+    });
+
+    openCongratsBtn.addEventListener('click', () => {
+      congratsModal.classList.remove('hidden');
+    });
+
+    closeCongratsModalBtn.addEventListener('click', () => {
+      congratsModal.classList.add('hidden');
+    });
+
+    congratsModal.addEventListener('click', e => {
+      if (e.target === congratsModal) congratsModal.classList.add('hidden');
+    });
+
+    // Start aplikacji
+    render();
+  </script>
+</body>
+</html>
